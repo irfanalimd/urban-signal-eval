@@ -1,0 +1,58 @@
+name: Urban Signal Eval CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  participant-kit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install kit dependencies
+        run: npm ci --ignore-scripts
+      - name: Static policy & contract lint
+        run: npm run lint
+      - name: Starter bridge tests
+        run: npm run test:starter
+      - name: Offline determinism rehearsal
+        run: npm run rehearse
+      - name: Local JS traffic sandbox smoke test
+        run: npm run sim -- --pair 0
+      - name: Package submission check
+        run: npm run submit
+
+  viewer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: viewer/package-lock.json
+      - name: Install viewer dependencies
+        run: npm --prefix viewer ci --ignore-scripts
+      - name: Build & test 3D viewer
+        run: npm --prefix viewer test
+
+  orchestrator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: orchestrator/package-lock.json
+      - name: Install kit dependencies for kit-fixture test
+        run: npm ci --ignore-scripts
+      - name: Install orchestrator dependencies
+        run: npm --prefix orchestrator ci --ignore-scripts
+      - name: Build & test MCP orchestrator
+        run: npm --prefix orchestrator test

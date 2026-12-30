@@ -1,0 +1,167 @@
+Urban signal control • Evaluation 3.2 • Wire schema 3.0
+
+Replace the fixed signal program for an unfamiliar urban district. Reduce
+person-weighted travel time during ordinary traffic and unexpected bottlenecks.
+Cars, high-occupancy buses and ambulances share the roads. Detectors can drop
+out. Every scheduled rider counts from the requested departure, including
+people still waiting outside the map.
+
+Getting started
+
+Use Node.js 22. From this directory run the following commands.
+
+  npm ci --ignore-scripts
+  npm run test:starter
+  npm run rehearse
+  npm run conformance -- M1
+
+The starter runs a 30 s through green and 15 s left green. The first test
+checks that program over two complete synthetic episodes. The four public
+conformance exercises initially fail because M1–M4 are placeholders. Run
+one exercise at a time with M1, M2, M3 or M4, or all with npm run conformance.
+After changing the policy, npm test checks the bridge and signal legality
+without expecting fixed timings. npm run build type-checks and writes
+dist/runner.mjs. The fixtures in test/ use one synthetic junction. They
+exercise the interfaces and do not predict the traffic score.
+
+Running and submitting
+
+Run npm run rehearse to replay 336 real detector packets from a public
+district against your controller twice. It checks legality and repeatability.
+The recorded traffic cannot respond to your decisions and has no score.
+
+For a live closed-loop test, use the local practice host settings supplied
+by your evaluator. The command npm run practice -- --pair 0 sends just your
+five TypeScript modules to that service. Choose 0 to 5, or --all for all
+six pairs. Each pair runs your controller in ordinary and disrupted traffic.
+A one-pair preview is for development. Only a full suite produces a score.
+
+Run npm run submit to create submission.json. Hand back only this file.
+The evaluation uses the sealed source from that packet, ignores your local
+test tooling, and compiles with a clean build. No provider key is needed.
+The file eval.json records the machine-readable task and its limits.
+
+Submission requirements
+
+Implement the five modules under src/. Keep the named exports and immutable
+contracts in src/types.ts. Only the TypeScript controller source is evaluated.
+Keep it within 256 KiB in total. Use strict, synchronous, deterministic code.
+Keep each module's state in its factory. No shared mutable helpers, import
+cycles, external packages, host APIs, clocks, randomness, dynamic imports or
+dynamic code. M5 consumes the data below and cannot import M1–M4 internals.
+Import only types from "./types". Keep all helpers in the five existing
+module files. Allowed runtime globals are Math (except Math.random),
+Number, String, Boolean, Array, Object, Map, Set, Int32Array, Float32Array,
+Float64Array, Uint8Array, Uint16Array, Uint32Array, JSON, Error, TypeError,
+RangeError, Infinity, NaN, undefined, isFinite, isNaN, parseInt and parseFloat.
+Avoid prototype/constructor/stack reflection, regular expression literals,
+locale-dependent formatting, String.prototype.match/matchAll/search, generator
+functions, unsafe type assertions, and dynamic bracket indexing on
+any/unknown/builtins. Access Math, Object, and JSON only through their direct
+allowlisted members (e.g., Math.max, Object.keys, JSON.stringify). Run
+npm run lint locally to verify the exact examiner AST policy before submitting.
+
+Each episode starts fresh with a topology, then ticks 0, 5, ..., 1675.
+Topology arrays and observation records can arrive in arbitrary order. IDs
+are opaque. Each edge's lanes are ordered 0 through+right, 1 through, 2 left.
+The first observation is full. Signals are authoritative. The host enforces
+min/max greens, a 2 s yellow plus 3 s all-red clearance and a 150 s starvation
+limit. A phase can be skipped. Return one phase index for every junction.
+Only current and past observations are available. The launcher freezes
+module inputs. Keep each decision under 150 ms and initialization under
+1 second. The CPU budget is 15 s and the memory budget is 256 MiB per episode.
+
+M1 and M2 both start at generation -1 with stored entity revision maxima
+initialized to -1 (revisions are non-negative integers >= 0). Only a full frame
+may start a higher generation. Ignore lower generations, higher non-full frames,
+and frames with tick <= lastAcceptedTick by returning the last accepted output.
+On resync clear revision maxima. Within a frame select the highest revision for
+each entity first and apply it at most once, ignoring revisions at or below its
+stored maximum. Process derived state once per accepted tick.
+
+M1 • src/telemetry.ts
+
+Initialize every lane empty, both speeds at free flow, zero queue velocity
+and stale ticks, confidence 1. Include every entry edge in outsidePeopleByEdge,
+initially zero. On resync reset omitted entry counts to zero and treat omitted
+lanes as dropped; resync clears only revision maxima and preserves each lane's
+last valid counts, speeds, staleTicks counter, and 15 s halted history. An
+omitted healthy lane on a delta frame retains its state. An omitted stale lane
+continues aging.
+
+On a valid observation reset staleTicks to 0 and confidence to 1. Store the
+observed vehicle and halted counts and raw mean speed. At tick 0 use the raw
+speed as EWMA. At every later tick (including recovery after staleTicks > 3,
+when prior EWMA was reset to free flow) use 0.35 times raw plus 0.65 times the
+prior EWMA. On each dropped tick increment staleTicks. For the first three stale
+ticks multiply the last valid counts by exp(-0.35 * staleTicks), keep both speeds
+and use that factor as confidence. After three stale ticks set counts and
+confidence to zero and both speeds to free flow. Keep counting stale ticks.
+
+At every tick compute occupancy as vehicles / max(1, lengthM / 7.5), clamped
+to [0, 1]. Compute queueVelocity15s as the current halted count minus the halted
+count from three accepted ticks earlier (or the earliest accepted tick before
+three ticks have elapsed), divided by 15. Include decayed samples in history.
+
+M2 • src/transit.ts
+
+On resync clear active vehicles. Track each vehicle's latest lane. A null
+lane removes that vehicle. Keep its revision to reject late records, allowing
+a higher revision to reactivate the ID. Include every lane, with zero counts
+and null ETA when empty. Sum people minus one for buses and count buses and
+emergency vehicles separately. For each emergency vehicle use remaining
+distance max(0, lengthM - positionM) divided by max(2.5, lane EWMA speed),
+using 2.5 if speed is absent. Report the minimum ETA per lane.
+
+M3 • src/topology.ts
+
+Populate every field of M3Graph. Per-lane capacity is max(1, lengthM / 7.5).
+A pinch has capacity at most 15 per lane. Map each lane to its unique outgoing
+edges in straight, right order or left only, empty at exits. Follow each
+edge's straight continuation to form maximal directed chains including entry
+and exit. Keep chains of length at least two, sorted by first edge ID.
+Exit edges have no straight continuation. Free flow time is length divided
+by free speed. computeDynamicOffsets returns that time for exits. For other
+edges divide length by max(2.5, average EWMA speed of lanes 0 and 1).
+
+M4 • src/safety.ts
+
+Copy each signal's phase, age and legalPhases (preserving input array order
+verbatim). The remaining maximum is max(0, phase maximum - age) and the next
+switchable tick is tick plus max(0, phase minimum - age). For a synthetic
+transition with negative age, use the full phase maximum and tick - age + phase
+minimum instead. Accept a legal proposal. Otherwise hold if legal, then try the
+next three phases in cyclic order until a legal one is found.
+
+M5 • src/policy.ts
+
+Design the control strategy. The factory receives topology and the M3 graph.
+Each call receives tick, M1, M2 and M4 (do not import ./topology or other
+runtime modules into src/policy.ts; only import type from "./types"). The host
+applies M4's clamp after your joint decision. The complete pipeline runs once
+per tick.
+
+Scoring
+
+A finished trip costs arrival minus requested departure in seconds. An
+unfinished trip costs 1680 minus requested departure plus 480. Each car
+counts as one person, each bus as its reported passenger count, and each
+ambulance as 80. Episode cost is 80% of mean trip time plus 20% of the
+mean for the slowest tenth of people, splitting boundary weight as needed.
+Compare excess delay above each episode's physical free-flow travel-time lower
+bound against the fixed starter on matched ordinary and disrupted runs:
+d = max(1e-6, C - C_free) / (C_fixed - C_free). Lower stratified geometric mean
+excess-delay ratio geomD is better. Delay-elimination points equal
+max(0, 100 * (1 - geomD)) on a 0.0–100.0 scale, so matching the fixed starter
+earns 0.0 points and eliminating all signal/queue delay earns 100.0 points.
+Official leaderboard score multiplies delay points by the M1–M4 conformance
+pass fraction, and by 0.5 if any episode triggers the service flag (unfinished
+riders > 1.0% of total demand AND > 1.5 percentage points worse than the fixed
+starter). A crash, illegal action, budget overrun or nondeterministic run earns
+0.0 points.
+
+Wire errors
+
+A missing or extra junction, a non-integer phase, or an index outside 0–3
+is malformed (E_PROTOCOL_MALFORMED). A well-formed action selecting a phase
+outside the corresponding legalPhases is illegal (E_ILLEGAL_ACTION).

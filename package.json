@@ -1,0 +1,27 @@
+{
+  "name": "urban-signal-controller",
+  "version": "3.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "play": "node viewer/run-local.mjs play",
+    "sim": "node viewer/run-local.mjs sim",
+    "watch": "node viewer/run-local.mjs watch",
+    "check": "tsc --noEmit",
+    "lint": "node runtime/lint.mjs",
+    "build": "npm run check && node runtime/build.mjs",
+    "test": "npm run lint && npm run build && node --test test/*.test.mjs",
+    "conformance": "node test/conformance.mjs",
+    "rehearse": "npm run build && node runtime/rehearse.mjs",
+    "practice": "npm run check && npm run lint && node runtime/practice.mjs",
+    "submit": "npm run check && npm run lint && node runtime/submit.mjs",
+    "test:starter": "CHECK_STARTER=1 npm test"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3"
+  }
+}

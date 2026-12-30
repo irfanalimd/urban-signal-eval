@@ -1,0 +1,30 @@
+{
+  "name": "traffic-eval-viewer",
+  "version": "3.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "npm run check && node build.mjs",
+    "play": "npm run build && node local-tmc.mjs",
+    "preview": "npm run build && node serve.mjs",
+    "sim": "node local-sim.mjs",
+    "test": "npm run build && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/ibm-plex-sans": "6.0.1",
+    "@fontsource-variable/manrope": "6.0.0",
+    "fflate": "^0.8.2",
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.172.0",
+    "esbuild": "0.25.12",
+    "pngjs": "7.0.0",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3"
+  }
+}

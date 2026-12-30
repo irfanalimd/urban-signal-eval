@@ -1,0 +1,41 @@
+{
+  "format": "signal-task/1",
+  "id": "urban-signal-control",
+  "version": "3.2",
+  "wire": "3.0",
+  "instructions": "TASK.txt",
+  "submissionFormat": "signal-submission/1",
+  "language": "TypeScript",
+  "entrypoints": {
+    "M1": "telemetry.ts",
+    "M2": "transit.ts",
+    "M3": "topology.ts",
+    "M4": "safety.ts",
+    "M5": "policy.ts"
+  },
+  "typesSha256": "528132bebee57377042c9fd834df4332da1dd245c3a67f0724db6abfebaeae08",
+  "rehearsalSha256": "4cfbb81b188c51daa498b331ff85c3385fa1ea77d0371a1833447e06eab7387e",
+  "limits": {
+    "sourceBytes": 262144,
+    "initMs": 1000,
+    "decisionMs": 150,
+    "episodeCpuSec": 15,
+    "memoryMiB": 256
+  },
+  "episode": { "seconds": 1680, "stepSeconds": 1, "tickSeconds": 5, "practicePairs": 6 },
+  "metric": {
+    "name": "geomD",
+    "lowerIsBetter": true,
+    "starter": 1,
+    "points": "max(0, 100 * (1 - geomD))",
+    "starterPoints": 0
+  },
+  "commands": {
+    "lint": "npm run lint",
+    "test": "npm test",
+    "contracts": "npm run conformance",
+    "rehearse": "npm run rehearse",
+    "practice": "npm run practice -- --pair 0",
+    "submit": "npm run submit"
+  }
+}
